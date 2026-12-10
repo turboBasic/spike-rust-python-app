@@ -37,6 +37,10 @@ jobs:
           ! tar -tzf dist/spike-rust-python-app-${{ matrix.triple }}.tar.gz | grep -E '(^|/)(python([0-9.]*)?|libpython|site-packages|_internal)(/|$)|pyinstaller'
           test "$(tar -tvzf dist/spike-rust-python-app-${{ matrix.triple }}.tar.gz | awk '$1 ~ /^-/ { count++ } END { print count+0 }')" -eq 2
 
+      - name: Install OS Python runtime for archive smoke
+        if: runner.os == 'Linux'
+        run: sudo apt install -y python3 python3-matplotlib
+
       - name: Smoke relocated archive
         run: |
           mkdir -p "$RUNNER_TEMP/reloc test"
