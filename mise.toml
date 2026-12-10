@@ -1,0 +1,7 @@
+[tools]
+python = "3.15.2"
+rust = "1.100.1"
+uv = "0.13.12"
+
+[env]
+_.python.venv = { path = ".venv", create = true }
