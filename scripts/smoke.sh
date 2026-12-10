@@ -25,7 +25,8 @@ run_application() {
   local workdir="$2"
   (
     cd "$workdir"
-    env -i HOME="${HOME:?HOME must be set}" PATH=/usr/bin:/bin "$command_path" --out .
+    env -i HOME="${HOME:?HOME must be set}" PATH=/usr/bin:/bin \
+      SPIKE_PYTHON="${SPIKE_PYTHON:-python3}" "$command_path" --out .
   )
 }
 

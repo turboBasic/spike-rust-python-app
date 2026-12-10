@@ -22,11 +22,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     std::fs::write(&toml_path, DATA)?;
 
     let executable = std::env::current_exe()?.canonicalize()?;
-    let plotter = executable
+    let install_root = executable
         .parent()
         .and_then(|path| path.parent())
-        .ok_or_else(|| io::Error::other("could not resolve the application install root"))?
-        .join("libexec/spike-rust-python-app/plot/plot");
+        .ok_or_else(|| io::Error::other("could not resolve the application install root"))?;
+    let plotter = install_root.join("lib/spike-rust-python-app/plotter.py");
     if !plotter.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
@@ -35,7 +35,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         .into());
     }
 
-    let status = Command::new(&plotter)
+    let python = std::env::var_os("SPIKE_PYTHON").unwrap_or_else(|| "python3".into());
+    let status = Command::new(python)
+        .arg(&plotter)
         .arg(&toml_path)
         .arg(&png_path)
         .status()?;

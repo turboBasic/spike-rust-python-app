@@ -17,7 +17,7 @@ jobs:
         include:
           - runner: macos-15
             triple: aarch64-apple-darwin
-          - runner: ubuntu-24.04
+          - runner: ubuntu-26.04
             triple: x86_64-unknown-linux-gnu
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,20 +28,33 @@ jobs:
 
       - run: scripts/package.sh ${{ matrix.triple }}
 
+      - name: Install Homebrew runtime
+        if: runner.os == 'macOS'
+        run: brew install python@3.15 python-matplotlib
+
+      - name: Check archive contains no private Python runtime
+        run: |
+          ! tar -tzf dist/spike-rust-python-app-${{ matrix.triple }}.tar.gz | grep -E '(^|/)(python([0-9.]*)?|libpython|site-packages|_internal)(/|$)|pyinstaller'
+          test "$(tar -tvzf dist/spike-rust-python-app-${{ matrix.triple }}.tar.gz | awk '$1 ~ /^-/ { count++ } END { print count+0 }')" -eq 2
+
       - name: Smoke relocated archive
         run: |
           mkdir -p "$RUNNER_TEMP/reloc test"
           tar -xzf dist/spike-rust-python-app-${{ matrix.triple }}.tar.gz -C "$RUNNER_TEMP/reloc test"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            export SPIKE_PYTHON="$(brew --prefix python@3.15)/bin/python3.15"
+          fi
           scripts/smoke.sh "$RUNNER_TEMP/reloc test/bin/spike-rust-python-app"
 
       - name: Install, smoke and remove the .deb
         if: runner.os == 'Linux'
         run: |
           dpkg-deb --info dist/*.deb | grep -q 'Architecture: amd64'
-          sudo dpkg -i dist/*.deb
+          ! dpkg-deb --contents dist/*.deb | grep -E 'python([0-9.]*)?/|site-packages|_internal|pyinstaller'
+          sudo apt install -y ./dist/*.deb
           scripts/smoke.sh /usr/bin/spike-rust-python-app
           sudo dpkg -r spike-rust-python-app
-          test ! -e /usr/libexec/spike-rust-python-app
+          test ! -e /usr/lib/spike-rust-python-app
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

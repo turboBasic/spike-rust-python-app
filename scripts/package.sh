@@ -14,7 +14,6 @@ main() {
 
   check_target "$triple"
   build_application
-  build_plotter
   stage_application
   package_archive "$triple"
   if [[ "$triple" == "x86_64-unknown-linux-gnu" ]]; then
@@ -33,24 +32,19 @@ build_application() {
   cargo build --release --locked
 }
 
-build_plotter() {
-  uv sync --locked
-  uv run --locked pyinstaller --clean --noconfirm --onedir --name plot \
-    --distpath build/pyi --workpath build/work --specpath build/spec plotter.py
-}
-
 stage_application() {
   rm -rf build/stage
-  mkdir -p build/stage/bin build/stage/libexec/spike-rust-python-app/plot
+  mkdir -p build/stage/bin build/stage/lib/spike-rust-python-app
   cp target/release/spike-rust-python-app build/stage/bin/
-  cp -R build/pyi/plot/. build/stage/libexec/spike-rust-python-app/plot/
+  cp plotter.py build/stage/lib/spike-rust-python-app/
+  test "$(find build/stage -type f | wc -l | tr -d ' ')" -eq 2
 }
 
 package_archive() {
   local triple="$1"
   local archive="spike-rust-python-app-$triple.tar.gz"
   mkdir -p dist
-  tar -C build/stage -czf "dist/$archive" bin libexec
+  tar -C build/stage -czf "dist/$archive" bin lib
   if command -v sha256sum > /dev/null 2>&1; then
     (cd dist && sha256sum "$archive" > "$archive.sha256")
   else
@@ -59,14 +53,16 @@ package_archive() {
 }
 
 package_deb() {
+  rm -rf build/deb
   mkdir -p build/deb/DEBIAN build/deb/usr
   cp -R build/stage/. build/deb/usr/
   cat > build/deb/DEBIAN/control <<'EOF'
 Package: spike-rust-python-app
-Version: 0.1.0
+Version: 0.1.1
 Architecture: amd64
 Maintainer: turboBasic <turboBasic@users.noreply.github.com>
-Description: Rust CLI with a private Python plotter
+Depends: python3 (>= 3.14~), python3-matplotlib
+Description: Rust CLI with an OS-managed Python plotter
 EOF
   dpkg-deb --build --root-owner-group build/deb dist/spike-rust-python-app-amd64.deb
   if command -v sha256sum > /dev/null 2>&1; then
